@@ -1,0 +1,10 @@
+# Keep editor and isolated runtime output out of source control.
+/engine/FSD/Binaries/
+/engine/FSD/Build/
+/engine/FSD/DerivedDataCache/
+/engine/FSD/Intermediate/
+/engine/FSD/Saved/
+/engine/FSD/Content/
+/agent/
+/dist/
+/MEMORY.md
