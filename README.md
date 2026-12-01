@@ -1,18 +1,29 @@
-<!-- Player installation and behavior for the Large Loot Pickup mod. -->
-# DRG 大件自动拾取
+<!-- Player guide for Large Loot Pickup. -->
+# Large Loot Pickup
 
-走近已经出土或落地的可存矿大件即可拾取。房主安装即可运行，客机沿用原版 HUD、存矿点和交互按键。
+[简体中文](README.zh-CN.md)
 
-- 大件默认容量 40，沿用护甲和深口袋的容量加成。
-- 压缩黄金和辛宝石按件入袋、按原版速度倾倒，每件照原始数量结算。妙绝珠和玉石仍按实际材料数量入袋。
-- 掉线时，尚未存入的按件物品尝试恢复为原物件。按实际数量入袋的资源由原版矿物包回收。
+![Large Loot Pickup cover showing large resources in the mineral inventory HUD](docs/images/modio-cover.png)
 
-## 安装
+Automatically pick up large loot in Deep Rock Galactic by walking near it once it is unearthed or on the ground. Carry several items in your mineral bag and deposit them at the usual deposit points. The mod is designed for host-only installation and uses the game's existing HUD and controls.
 
-从 [GitHub Releases](https://github.com/LostPatrol/LargeLootPickup/releases/latest) 下载 `LargeLootPickup-1.0.0.zip`，在 MintCat 中添加本地模组并应用。使用同一模组的订阅发布时，请在游戏的模组菜单启用。更新前请关闭旧版 `LargeLootPickupBeta` 或 `LargeLootPickupProbe`。
+- The default capacity is 40. Armor upgrades and the Deep Pockets perk still apply.
+- Compressed Gold and Bittergems take one inventory unit each and deposit at the normal rate. Each piece credits its original value. Enor Pearls and Jadiz still add their material amounts to your bag.
+- On disconnect, the mod attempts to drop undeposited items counted by piece. Resources carried as material amounts go into the game's mineral pouch.
 
-在 Steam 启动选项添加 `-LLPNoAquarq` 可保留水痕碑石的原版搬运方式。
+## Installation
 
-## 构建
+- **MintCat.** Download `LargeLootPickup-1.0.0.zip` from [GitHub Releases](https://github.com/LostPatrol/LargeLootPickup/releases/latest). Add the ZIP as a local mod and apply it.
+- **mod.io.** Subscribe and enable the mod in the in-game mod menu.
 
-使用 Unreal Engine 4.27.2 和 Windows C++ 构建工具。运行 `pwsh -File scripts/Build-Beta.ps1 -Release` 生成正式 ZIP。
+Disable `LargeLootPickupBeta` or `LargeLootPickupProbe` if you previously installed either one. To keep the original carry behavior for Aquarqs, add `-LLPNoAquarq` to your Steam launch options.
+
+## Build
+
+With Unreal Engine 4.27.2 and the Windows C++ build tools installed, run `pwsh -File scripts/Build-Beta.ps1 -Release` to build the release ZIP.
+
+## Copyright and license
+
+Copyright © 2026 LostPatrol. The mod's original source code is available under the [MIT License](LICENSE).
+
+The cover uses a Deep Rock Galactic gameplay screenshot and HUD assets. These assets belong to their respective rights holders. [Deep Rock Galactic on Steam](https://store.steampowered.com/app/548430/Deep_Rock_Galactic/)
