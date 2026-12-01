@@ -1,10 +1,24 @@
-// Cook a standalone feasibility map that calls the game's reflected resource interfaces.
+// Generate the cooked pickup mod, Mod Hub page and standalone diagnostic Blueprints.
 #include "LootAuthorCommandlet.h"
 #include "LootStockTypes.h"
 
 #include "AssetRegistry/AssetRegistryState.h"
+#include "Blueprint/WidgetBlueprintGeneratedClass.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateColorBrush.h"
 #include "Components/BoxComponent.h"
+#include "Components/CheckBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/ScrollBox.h"
+#include "Components/TextBlock.h"
+#include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Engine/Blueprint.h"
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
@@ -16,14 +30,19 @@
 #include "K2Node_CallFunction.h"
 #include "K2Node_AddDelegate.h"
 #include "K2Node_CallArrayFunction.h"
+#include "K2Node_CallParentFunction.h"
 #include "K2Node_ClassDynamicCast.h"
+#include "K2Node_ComponentBoundEvent.h"
 #include "K2Node_CreateDelegate.h"
 #include "K2Node_CustomEvent.h"
 #include "K2Node_DynamicCast.h"
 #include "K2Node_Event.h"
 #include "K2Node_ExecutionSequence.h"
+#include "K2Node_FunctionEntry.h"
+#include "K2Node_FunctionResult.h"
 #include "K2Node_IfThenElse.h"
 #include "K2Node_InputKey.h"
+#include "K2Node_MakeArray.h"
 #include "K2Node_MacroInstance.h"
 #include "K2Node_Self.h"
 #include "K2Node_VariableGet.h"
@@ -32,15 +51,18 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetArrayLibrary.h"
 #include "Kismet/KismetGuidLibrary.h"
+#include "Kismet/KismetInternationalizationLibrary.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Kismet/KismetStringLibrary.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Kismet/KismetTextLibrary.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Modules/ModuleManager.h"
 #include "UObject/Package.h"
+#include "WidgetBlueprint.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, FSD, "FSD");
 
@@ -325,7 +347,14 @@ bool WriteProbeRegistry(const FString& Input, const FString& Output, bool bManua
     if (!Source || !Registry.Load(*Source)) { return false; }
     const FString Mount = bRelease ? ReleaseMount : bBeta ? BetaMount : bManual ? ManualMount : ProbeMount;
     TSet<FName> Packages{FName(*(Mount + TEXT("InitCave")))};
-    if (!bRelease) { Packages.Add(FName(*(Mount + TEXT("SG_Probe")))); }
+    if (bRelease)
+    {
+        for (const auto* Name : {TEXT("InitSpacerig"), TEXT("SG_LootSettings"), TEXT("BP_LootHub"), TEXT("WBP_LootSettings")})
+        {
+            Packages.Add(FName(*(Mount + Name)));
+        }
+    }
+    else { Packages.Add(FName(*(Mount + TEXT("SG_Probe")))); }
     if (!bManual && !bBeta && !bRelease) { Packages.Add(TEXT("/Game/LargeLootProbe/InitSpacerig")); }
     FAssetRegistrySerializationOptions Options;
     Options.bSerializeAssetRegistry = true;
@@ -458,6 +487,7 @@ UBlueprint* MakeProbe(UClass* SaveClass, bool bDirectInventory, bool bNativeMiss
 
 #include "LootManualProbe.inl"
 #include "LootBeta.inl"
+#include "LootModHub.inl"
 }
 
 // Generate the probe map, original class references and receipt assets.
@@ -475,7 +505,15 @@ int32 ULootAuthorCommandlet::Main(const FString& Params)
     }
     if (bRelease)
     {
-        Save(MakeBeta(nullptr), FPackageName::GetAssetPackageExtension());
+        const auto& Extension = FPackageName::GetAssetPackageExtension();
+        auto* Settings = MakeLootSettings();
+        Save(Settings, Extension);
+        auto* Owner = MakeLootSettingsOwner(Settings->GeneratedClass);
+        Save(Owner, Extension);
+        auto* Page = MakeLootPage(Owner->GeneratedClass, Settings->GeneratedClass);
+        Save(Page, Extension);
+        Save(MakeLootHub(Page->GeneratedClass), Extension);
+        Save(MakeBeta(nullptr, Owner->GeneratedClass, Settings->GeneratedClass), Extension);
         UE_LOG(LogTemp, Display, TEXT("HLAP_RELEASE_GENERATED"));
         return 0;
     }

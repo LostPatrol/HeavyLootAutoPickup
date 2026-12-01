@@ -16,11 +16,17 @@ Automatically pick up supported heavy objects in Deep Rock Galactic by walking n
 - **MintCat.** Download the ZIP from [GitHub Releases](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest). Add it as a local mod and apply it.
 - **mod.io.** Subscribe and enable the mod in the in-game mod menu.
 
-When switching to a build named `HeavyLootAutoPickup`, disable earlier `LargeLootPickup`, `LargeLootPickupBeta`, or `LargeLootPickupProbe` installs first. To keep the original carry behavior for Aquarqs, add `-HLAPNoAquarq` to your Steam launch options. The `-LLPNoAquarq` option also works and is the one to use with earlier builds.
+When switching to a build named `HeavyLootAutoPickup`, disable earlier `LargeLootPickup`, `LargeLootPickupBeta`, or `LargeLootPickupProbe` installs first.
+
+## Settings
+
+Enable [Mod Hub](https://mod.io/g/drg/m/mod-hub) to configure pickup. As host, press **H** and open **Heavy Loot Auto-Pickup → Auto-Pickup**. Click any of the 22 item cards to toggle pickup. Disabled cards are dimmed. Changes apply to new pickups immediately and save automatically. The page content follows the game's English or Simplified Chinese language setting.
+
+New configurations start with Aquarq, Alien Egg, Ommoran Heartstone, and Data Rack disabled. The other 18 items start enabled. The existing `-HLAPNoAquarq` and `-LLPNoAquarq` launch options still force Aquarq auto-pickup off.
 
 ## Build
 
-With Unreal Engine 4.27.2 and the Windows C++ build tools installed, run `pwsh -File scripts/Build-Beta.ps1 -Release` to build the release ZIP.
+With Unreal Engine 4.27.2 and the Windows C++ build tools installed, run `pwsh -File scripts/Build-Beta.ps1 -Release` to build the ZIP. The script stages the pinned Mod Hub editor interfaces automatically.
 
 ## Copyright and license
 

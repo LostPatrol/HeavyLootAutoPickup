@@ -276,12 +276,12 @@ UEdGraphPin* BetaClassName(const FBetaGraph& B, UEdGraphPin* Actor)
     return Pin(Name, TEXT("RightS"));
 }
 
-// Test the exact class name plus the release-dependent rule.
-UEdGraphPin* BetaMatches(const FBetaGraph& B, UEdGraphPin* Name, const FBetaClassRule& Rule)
+// Test one exact stock class name.
+UEdGraphPin* BetaMatches(const FBetaGraph& B, UEdGraphPin* Name, const TCHAR* ClassName)
 {
     auto* Compare = Call(B.Graph, UKismetStringLibrary::StaticClass(), TEXT("EqualEqual_StrStr"));
     Wire(Name, Compare, TEXT("A"));
-    Pin(Compare, TEXT("B"))->DefaultValue = Rule.ClassName;
+    Pin(Compare, TEXT("B"))->DefaultValue = ClassName;
     return Pin(Compare, TEXT("ReturnValue"));
 }
 
@@ -358,14 +358,16 @@ UEdGraphPin* BetaEqualAmounts(const FBetaGraph& B, UEdGraphPin* A, UEdGraphPin* 
     return Pin(Equal, TEXT("ReturnValue"));
 }
 
+#include "LootSettings.inl"
 #include "LootBetaPickup.inl"
 #include "LootBetaLifecycle.inl"
 
 // Create the manager and attach its work to the game's normal cave initializer.
-UBlueprint* MakeBeta(UClass* SaveClass)
+UBlueprint* MakeBeta(UClass* SaveClass, UClass* SettingsOwner = nullptr, UClass* SettingsClass = nullptr)
 {
     using K2 = UEdGraphSchema_K2;
-    auto* Blueprint = MakeBlueprint(AActor::StaticClass(), FString(SaveClass ? BetaMount : ReleaseMount) + TEXT("InitCave"), TEXT("InitCave"));
+    auto* ParentClass = SettingsOwner ? SettingsOwner : AActor::StaticClass();
+    auto* Blueprint = MakeBlueprint(ParentClass, FString(SaveClass ? BetaMount : ReleaseMount) + TEXT("InitCave"), TEXT("InitCave"));
     BetaMember(Blueprint, BetaOwners, K2::PC_Object, AFSDPlayerState::StaticClass(), AActor::StaticClass());
     BetaMember(Blueprint, BetaRows, K2::PC_Object, UCappedResource::StaticClass(), AActor::StaticClass());
     BetaMember(Blueprint, BetaRemaining, K2::PC_Float, nullptr, AActor::StaticClass());
@@ -398,7 +400,16 @@ UBlueprint* MakeBeta(UClass* SaveClass)
     const FBetaGraph B{Blueprint, Graph, SaveClass, Pin(Self, TEXT("self"))};
     auto* Begin = Override(Graph, AActor::StaticClass(), TEXT("ReceiveBeginPlay"));
     auto* Host = Call(Graph, UKismetSystemLibrary::StaticClass(), TEXT("IsServer"));
-    auto* Ready = Delay(Graph, B.Require(Pin(Begin, TEXT("then")), Pin(Host, TEXT("ReturnValue"))), TEXT("2.0"));
+    auto* Start = B.Require(Pin(Begin, TEXT("then")), Pin(Host, TEXT("ReturnValue")));
+    if (SettingsOwner)
+    {
+        auto* Initialize = Node<UK2Node_CallParentFunction>(Graph);
+        Initialize->SetFromFunction(SettingsOwner->FindFunctionByName(TEXT("ReceiveBeginPlay")));
+        Initialize->AllocateDefaultPins();
+        Wire(Start, Initialize, TEXT("execute"));
+        Start = Pin(Initialize, TEXT("then"));
+    }
+    auto* Ready = Delay(Graph, Start, TEXT("2.0"));
     auto* NativeState = Pin(Call(Graph, UGameplayStatics::StaticClass(), TEXT("GetGameState")), TEXT("ReturnValue"));
     auto* GameState = CastObject(Graph, NativeState, AFSDGameState::StaticClass());
     auto* StateReady = ManualBranch(Graph, Ready, ManualValid(Graph, GameState));
@@ -422,7 +433,7 @@ UBlueprint* MakeBeta(UClass* SaveClass)
     auto* Transaction = BetaInventoryTransaction(B, TickReady);
     auto* Steps = B.Sequence(Pin(Transaction, TEXT("then_0")));
     BetaObserveDeposits(B, Pin(Steps, TEXT("then_0")));
-    BetaScan(B, Pin(Steps, TEXT("then_1")), GameState);
+    BetaScan(B, Pin(Steps, TEXT("then_1")), GameState, SettingsClass);
 
     if (SaveClass)
     {

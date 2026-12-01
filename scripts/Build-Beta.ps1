@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param(
     [string]$EngineRoot = (Join-Path $env:ProgramFiles 'Epic Games\UE_4.27'),
+    [string]$OutputDirectory,
     [switch]$Release
 )
 
@@ -24,7 +25,7 @@ $mode = if ($Release) { '-Release' } else { '-Beta' }
 $marker = if ($Release) { 'HLAP_RELEASE_GENERATED' } else { 'LLP_BETA_GENERATED' }
 $label = if ($Release) { 'release' } else { 'beta' }
 $run = Join-Path $projectRoot ("agent\codex\$label-build-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
-$dist = Join-Path $projectRoot 'dist'
+$dist = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $projectRoot 'dist' }
 $null = New-Item -ItemType Directory -Path $run, $dist -Force
 
 # Fail on tool errors and show the path to the corresponding build log.
@@ -39,6 +40,7 @@ function Invoke-BetaBuildStep {
     }
 }
 
+if ($Release) { & (Join-Path $PSScriptRoot 'Prepare-ModHubDevkit.ps1') }
 Invoke-BetaBuildStep $build 'build' @('FSDEditor', 'Win64', 'Development', "-Project=$project",
     '-WaitMutex', '-NoHotReloadFromIDE')
 $common = @($project, '-unattended', '-nullrhi', '-nosplash', '-nosound', '-nocrashreports')
@@ -60,8 +62,12 @@ Invoke-BetaBuildStep $editor 'registry' ($common + @('-run=LootAuthor', $mode,
 
 # Package only the owned runtime assets and their filtered asset registry.
 $files = [ordered]@{ 'AssetRegistry.bin' = $registry }
-$assetFiles = @('InitCave.uasset', 'InitCave.uexp')
-if (!$Release) { $assetFiles += @('SG_Probe.uasset', 'SG_Probe.uexp') }
+$packages = if ($Release) {
+    @('InitCave', 'InitSpacerig', 'SG_LootSettings', 'BP_LootHub', 'WBP_LootSettings')
+} else {
+    @('InitCave', 'SG_Probe')
+}
+$assetFiles = foreach ($package in $packages) { "$package.uasset"; "$package.uexp" }
 foreach ($file in $assetFiles) {
     $files["Content/$name/$file"] = Join-Path $cooked "FSD\Content\$name\$file"
 }
@@ -70,7 +76,8 @@ $files.GetEnumerator() | ForEach-Object {
     if (!(Test-Path -LiteralPath $_.Value -PathType Leaf)) { throw "Missing cooked file $($_.Value)" }
     if ($Release) {
         $payload = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($_.Value))
-        if ($payload -match 'SG_Probe|LLPM_|SaveGameToSlot|PrintString|LLPBetaSkipDepositCallbacks') {
+        if ($payload -match 'SG_Probe|LLPM_|PrintString|LLPBetaSkipDepositCallbacks' -or
+            ($payload.Contains('SaveGameToSlot') -and $_.Key -notlike '*/WBP_LootSettings.*')) {
             throw "Development references in $($_.Key)."
         }
     }
@@ -97,7 +104,7 @@ Copy-Item -LiteralPath $candidate -Destination $pak -Force
 Get-FileHash -LiteralPath $pak -Algorithm SHA256
 if ($Release) {
     # Publish one flat archive importable by MintCat and the game's mod integration.
-    $releaseVersion = '1.0.0'
+    $releaseVersion = '1.2.0'
     $filename = "$name-$releaseVersion.zip"
     $candidateZip = Join-Path $run $filename
     Compress-Archive -LiteralPath $candidate -DestinationPath $candidateZip

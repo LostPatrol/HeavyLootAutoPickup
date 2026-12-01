@@ -116,7 +116,8 @@ void BetaPickupForRoster(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Ro
 }
 
 // Match the original class and preserve the stock release requirement for buried items.
-void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster, UEdGraphPin* Source)
+void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster, UEdGraphPin* Source,
+    UClass* SettingsClass)
 {
     Exec = B.Require(Exec, ManualValid(B.Graph, Source));
     Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"), B.Contains(BetaOwners, Source)));
@@ -130,29 +131,28 @@ void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster
     auto* Name = BetaClassName(B, Source);
     UEdGraphPin* Allowed = nullptr;
     UEdGraphPin* MustRelease = nullptr;
-    UEdGraphPin* Disabled = nullptr;
     UEdGraphPin* ConvertValue = nullptr;
     for (const auto& Rule : BetaClassRules)
     {
-        auto* Match = BetaMatches(B, Name, Rule);
+        auto* Match = BetaMatches(B, Name, Rule.ClassName);
+        for (const auto* Alias : Rule.Aliases)
+        {
+            if (Alias) { Match = B.Math(TEXT("BooleanOR"), Match, BetaMatches(B, Name, Alias)); }
+        }
         Allowed = Allowed ? B.Math(TEXT("BooleanOR"), Allowed, Match) : Match;
         if (Rule.bRequireReleased) { MustRelease = MustRelease ? B.Math(TEXT("BooleanOR"), MustRelease, Match) : Match; }
         if (Rule.bSettleByPiece) { ConvertValue = ConvertValue ? B.Math(TEXT("BooleanOR"), ConvertValue, Match) : Match; }
-        if (Rule.DisableOption)
-        {
-            auto* DisableOption = B.Option(Rule.DisableOption);
-            if (Rule.DisableOption == AquarqDisableOption)
-            {
-                // Keep launch options used by the original release and beta working.
-                auto* OldOptions = B.Math(TEXT("BooleanOR"), B.Option(TEXT("LLPNoAquarq")), B.Option(TEXT("LLPBetaNoAquarq")));
-                DisableOption = B.Math(TEXT("BooleanOR"), DisableOption, OldOptions);
-            }
-            auto* ByOption = B.Math(TEXT("BooleanAND"), Match, DisableOption);
-            Disabled = Disabled ? B.Math(TEXT("BooleanOR"), Disabled, ByOption) : ByOption;
-        }
     }
     Exec = B.Require(Exec, Allowed);
-    if (Disabled) { Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"), Disabled)); }
+    auto* AquarqDisabled = B.Math(TEXT("BooleanAND"), BetaMatches(B, Name, AquarqClass), LootAquarqLocked(B));
+    Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"), AquarqDisabled));
+    if (SettingsClass)
+    {
+        // Consult the live preference only for new pickups. Existing ledger entries still settle normally.
+        auto* Disabled = LootDisabledMap(B.Graph, B.Get(LootSettingsField), SettingsClass, TEXT("Map_Contains"));
+        Wire(Name, Disabled, TEXT("Key"));
+        Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"), Pin(Disabled, TEXT("ReturnValue"))));
+    }
 
     auto* Attached = Call(B.Graph, AActor::StaticClass(), TEXT("GetAttachParentActor"));
     Wire(Source, Attached, TEXT("self"));
@@ -181,12 +181,12 @@ void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster
 }
 
 // Scan only original carryables, then apply the whitelist and pickup gates.
-void BetaScan(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* GameState)
+void BetaScan(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* GameState, UClass* SettingsClass)
 {
     auto* Find = Call(B.Graph, UGameplayStatics::StaticClass(), TEXT("GetAllActorsOfClass"), Exec);
     Pin(Find, TEXT("ActorClass"))->DefaultObject = ACarriableItem::StaticClass();
     auto* Items = B.Each(Pin(Find, TEXT("then")), Pin(Find, TEXT("OutActors")));
     auto* Source = CastObject(B.Graph, Pin(Items, TEXT("Array Element")), ACarriableItem::StaticClass());
     BetaCheckSource(B, Pin(Items, TEXT("LoopBody")),
-        Read(B.Graph, AGameStateBase::StaticClass(), TEXT("PlayerArray"), GameState), Source);
+        Read(B.Graph, AGameStateBase::StaticClass(), TEXT("PlayerArray"), GameState), Source, SettingsClass);
 }

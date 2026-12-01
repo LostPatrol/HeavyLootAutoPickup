@@ -16,11 +16,17 @@
 - **MintCat。** 从 [GitHub Releases](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest) 下载 ZIP，作为本地模组添加并应用。
 - **mod.io。** 订阅后在游戏内的模组菜单启用。
 
-切换到 `HeavyLootAutoPickup` 构建前，请先停用旧的 `LargeLootPickup`、`LargeLootPickupBeta` 或 `LargeLootPickupProbe`。要保留水痕碑石的原版搬运方式，可在 Steam 启动选项添加 `-HLAPNoAquarq`。`-LLPNoAquarq` 也仍然有效，使用旧构建时请选择它。
+切换到 `HeavyLootAutoPickup` 构建前，请先停用旧的 `LargeLootPickup`、`LargeLootPickupBeta` 或 `LargeLootPickupProbe`。
+
+## 配置
+
+启用 [Mod Hub](https://mod.io/g/drg/m/mod-hub) 后，房主按 **H**，打开 **Heavy Loot Auto-Pickup → Auto-Pickup**。点击任一物品卡片即可切换，关闭后卡片会变暗。22 种物品可独立设置，更改立即影响新的拾取，并自动保存。页面内容随游戏语言切换简体中文或英文。
+
+新配置默认关闭水痕碑石、外星虫蛋、奥魔兰心之石和数据储存器（Data Rack），其余 18 项开启。已有的 `-HLAPNoAquarq` 和 `-LLPNoAquarq` 启动参数仍可强制关闭水痕碑石的自动拾取。
 
 ## 构建
 
-安装 Unreal Engine 4.27.2 和 Windows C++ 构建工具后，运行 `pwsh -File scripts/Build-Beta.ps1 -Release` 生成正式 ZIP。
+安装 Unreal Engine 4.27.2 和 Windows C++ 构建工具后，运行 `pwsh -File scripts/Build-Beta.ps1 -Release` 生成 ZIP。脚本会自动准备固定版本的 Mod Hub 编辑器接口。
 
 ## 版权与许可
 
