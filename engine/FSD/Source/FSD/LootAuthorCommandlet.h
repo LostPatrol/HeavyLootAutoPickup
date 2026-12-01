@@ -1,4 +1,4 @@
-// Headless entry point for authoring the Large Loot Pickup Blueprints.
+// Headless entry point for authoring the Heavy Loot Auto-Pickup Blueprints.
 #pragma once
 
 #include "Commandlets/Commandlet.h"

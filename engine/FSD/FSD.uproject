@@ -1,6 +1,6 @@
 {
     "FileVersion": 3,
     "EngineAssociation": "4.27",
-    "Description": "Blueprint authoring project for the Large Loot Pickup Pak.",
+    "Description": "Blueprint authoring project for the Heavy Loot Auto-Pickup Pak.",
     "Modules": [{"Name": "FSD", "Type": "Runtime", "LoadingPhase": "Default"}]
 }

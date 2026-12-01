@@ -8,11 +8,14 @@ struct FBetaClassRule
     bool bSettleByPiece = false;
 };
 
+// Steam launch option that disables automatic Aquarq pickup.
+constexpr TCHAR AquarqDisableOption[] = TEXT("HLAPNoAquarq");
+
 // Match exact generated classes so unrelated carryables keep their stock handling.
 constexpr FBetaClassRule BetaClassRules[] =
 {
     // Terrain-embedded resources become eligible after their stock release.
-    { TEXT("BP_Gem_Aquarq_C"), true, TEXT("LLPNoAquarq") },
+    { TEXT("BP_Gem_Aquarq_C"), true, AquarqDisableOption },
     { TEXT("BP_Gem_Bittergem_C"), true, nullptr, true },
     { TEXT("BP_Gem_Jadiz_C"), true, nullptr },
     { TEXT("BP_AlienEgg_C"), true, nullptr },

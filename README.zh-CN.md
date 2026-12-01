@@ -1,4 +1,4 @@
-<!-- Simplified Chinese player guide for Large Loot Pickup. -->
+<!-- Simplified Chinese player guide for Heavy Loot Auto-Pickup. -->
 # DRG 大件自动拾取
 
 [English](README.md)
@@ -13,10 +13,10 @@
 
 ## 安装
 
-- **MintCat。** 从 [GitHub Releases](https://github.com/LostPatrol/LargeLootPickup/releases/latest) 下载 `LargeLootPickup-1.0.0.zip`，作为本地模组添加并应用。
+- **MintCat。** 从 [GitHub Releases](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest) 下载 ZIP，作为本地模组添加并应用。
 - **mod.io。** 订阅后在游戏内的模组菜单启用。
 
-如果此前安装过 `LargeLootPickupBeta` 或 `LargeLootPickupProbe`，请先停用。要保留水痕碑石的原版搬运方式，可在 Steam 启动选项添加 `-LLPNoAquarq`。
+切换到 `HeavyLootAutoPickup` 构建前，请先停用旧的 `LargeLootPickup`、`LargeLootPickupBeta` 或 `LargeLootPickupProbe`。要保留水痕碑石的原版搬运方式，可在 Steam 启动选项添加 `-HLAPNoAquarq`。`-LLPNoAquarq` 也仍然有效，使用旧构建时请选择它。
 
 ## 构建
 

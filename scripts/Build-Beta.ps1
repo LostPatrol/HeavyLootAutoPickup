@@ -19,9 +19,9 @@ if ($version.MajorVersion -ne 4 -or $version.MinorVersion -ne 27 -or $version.Pa
 }
 
 # Use the same authoring path while keeping all diagnostic assets out of the release.
-$name = if ($Release) { 'LargeLootPickup' } else { 'LargeLootPickupBeta' }
+$name = if ($Release) { 'HeavyLootAutoPickup' } else { 'LargeLootPickupBeta' }
 $mode = if ($Release) { '-Release' } else { '-Beta' }
-$marker = if ($Release) { 'LLP_RELEASE_GENERATED' } else { 'LLP_BETA_GENERATED' }
+$marker = if ($Release) { 'HLAP_RELEASE_GENERATED' } else { 'LLP_BETA_GENERATED' }
 $label = if ($Release) { 'release' } else { 'beta' }
 $run = Join-Path $projectRoot ("agent\codex\$label-build-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 $dist = Join-Path $projectRoot 'dist'

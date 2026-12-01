@@ -53,7 +53,7 @@ constexpr TCHAR ManualMount[] = TEXT("/Game/LargeLootPickupProbe/");
 // MintCat loads this owned mount independently of the diagnostic packages.
 constexpr TCHAR BetaMount[] = TEXT("/Game/LargeLootPickupBeta/");
 // The production initializer contains no probe classes or save-slot logging.
-constexpr TCHAR ReleaseMount[] = TEXT("/Game/LargeLootPickup/");
+constexpr TCHAR ReleaseMount[] = TEXT("/Game/HeavyLootAutoPickup/");
 constexpr TCHAR ProbeMap[] = TEXT("LargeLootProbeMap");
 constexpr TCHAR StockPlayer[] = TEXT("/Game/Character/BP_DrillerCharacter.BP_DrillerCharacter_C");
 constexpr TCHAR StockChunk[] = TEXT("/Game/GameElements/Resources/Veins/ResourceChunks/BP_NitraChunk.BP_NitraChunk_C");
@@ -476,7 +476,7 @@ int32 ULootAuthorCommandlet::Main(const FString& Params)
     if (bRelease)
     {
         Save(MakeBeta(nullptr), FPackageName::GetAssetPackageExtension());
-        UE_LOG(LogTemp, Display, TEXT("LLP_RELEASE_GENERATED"));
+        UE_LOG(LogTemp, Display, TEXT("HLAP_RELEASE_GENERATED"));
         return 0;
     }
     const bool bDirectInventory = FParse::Param(*Params, TEXT("DirectInventory"));

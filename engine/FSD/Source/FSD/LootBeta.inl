@@ -408,11 +408,13 @@ UBlueprint* MakeBeta(UClass* SaveClass)
     BetaBindRowChanges(B);
 
     auto* Tick = Node<UK2Node_CustomEvent>(Graph);
-    Tick->CustomFunctionName = TEXT("ScanLargeLoot");
+    // The timer resolves the generated Blueprint event by name.
+    const FName ScanEvent(TEXT("ScanHeavyLoot"));
+    Tick->CustomFunctionName = ScanEvent;
     Tick->AllocateDefaultPins();
     auto* Run = Call(Graph, UKismetSystemLibrary::StaticClass(), TEXT("K2_SetTimer"), Pin(Boot, TEXT("then_1")));
     Wire(B.Self, Run, TEXT("Object"));
-    Pin(Run, TEXT("FunctionName"))->DefaultValue = TEXT("ScanLargeLoot");
+    Pin(Run, TEXT("FunctionName"))->DefaultValue = ScanEvent.ToString();
     Pin(Run, TEXT("Time"))->DefaultValue = BetaTickSeconds;
     Pin(Run, TEXT("bLooping"))->DefaultValue = TEXT("true");
 

@@ -1,11 +1,11 @@
-<!-- Player guide for Large Loot Pickup. -->
-# Large Loot Pickup
+<!-- Player guide for Heavy Loot Auto-Pickup. -->
+# Heavy Loot Auto-Pickup
 
 [简体中文](README.zh-CN.md)
 
-![Large Loot Pickup cover showing large resources in the mineral inventory HUD](docs/images/modio-cover.png)
+![Heavy Loot Auto-Pickup cover showing heavy objects in the mineral inventory HUD](docs/images/modio-cover.png)
 
-Automatically pick up large loot in Deep Rock Galactic by walking near it once it is unearthed or on the ground. Carry several items in your mineral bag and deposit them at the usual deposit points. The mod is designed for host-only installation and uses the game's existing HUD and controls.
+Automatically pick up supported heavy objects in Deep Rock Galactic by walking near them once they are unearthed or on the ground. Carry several items in your mineral bag and deposit them at the usual deposit points. The mod is designed for host-only installation and uses the game's existing HUD and controls.
 
 - The default capacity is 40. Armor upgrades and the Deep Pockets perk still apply.
 - Compressed Gold and Bittergems take one inventory unit each and deposit at the normal rate. Each piece credits its original value. Enor Pearls and Jadiz still add their material amounts to your bag.
@@ -13,10 +13,10 @@ Automatically pick up large loot in Deep Rock Galactic by walking near it once i
 
 ## Installation
 
-- **MintCat.** Download `LargeLootPickup-1.0.0.zip` from [GitHub Releases](https://github.com/LostPatrol/LargeLootPickup/releases/latest). Add the ZIP as a local mod and apply it.
+- **MintCat.** Download the ZIP from [GitHub Releases](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest). Add it as a local mod and apply it.
 - **mod.io.** Subscribe and enable the mod in the in-game mod menu.
 
-Disable `LargeLootPickupBeta` or `LargeLootPickupProbe` if you previously installed either one. To keep the original carry behavior for Aquarqs, add `-LLPNoAquarq` to your Steam launch options.
+When switching to a build named `HeavyLootAutoPickup`, disable earlier `LargeLootPickup`, `LargeLootPickupBeta`, or `LargeLootPickupProbe` installs first. To keep the original carry behavior for Aquarqs, add `-HLAPNoAquarq` to your Steam launch options. The `-LLPNoAquarq` option also works and is the one to use with earlier builds.
 
 ## Build
 

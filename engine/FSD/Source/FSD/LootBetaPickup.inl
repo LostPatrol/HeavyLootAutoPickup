@@ -140,12 +140,14 @@ void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster
         if (Rule.bSettleByPiece) { ConvertValue = ConvertValue ? B.Math(TEXT("BooleanOR"), ConvertValue, Match) : Match; }
         if (Rule.DisableOption)
         {
-            auto* EnabledOption = B.Option(Rule.DisableOption);
-            if (FCString::Strcmp(Rule.DisableOption, TEXT("LLPNoAquarq")) == 0)
+            auto* DisableOption = B.Option(Rule.DisableOption);
+            if (Rule.DisableOption == AquarqDisableOption)
             {
-                EnabledOption = B.Math(TEXT("BooleanOR"), EnabledOption, B.Option(TEXT("LLPBetaNoAquarq")));
+                // Keep launch options used by the original release and beta working.
+                auto* OldOptions = B.Math(TEXT("BooleanOR"), B.Option(TEXT("LLPNoAquarq")), B.Option(TEXT("LLPBetaNoAquarq")));
+                DisableOption = B.Math(TEXT("BooleanOR"), DisableOption, OldOptions);
             }
-            auto* ByOption = B.Math(TEXT("BooleanAND"), Match, EnabledOption);
+            auto* ByOption = B.Math(TEXT("BooleanAND"), Match, DisableOption);
             Disabled = Disabled ? B.Math(TEXT("BooleanOR"), Disabled, ByOption) : ByOption;
         }
     }
