@@ -24,6 +24,8 @@ Enable [Mod Hub](https://mod.io/g/drg/m/mod-hub) to configure pickup. As host, p
 
 New configurations start with Aquarq, Alien Egg, Ommoran Heartstone, and Data Rack disabled. The other 18 items start enabled. The existing `-HLAPNoAquarq` and `-LLPNoAquarq` launch options still force Aquarq auto-pickup off.
 
+![In-game Mod Hub settings in English with the default auto-pickup configuration](docs/images/mod-hub-settings.png)
+
 ## Build
 
 With Unreal Engine 4.27.2 and the Windows C++ build tools installed, run `pwsh -File scripts/Build-Beta.ps1 -Release` to build the ZIP. The script stages the pinned Mod Hub editor interfaces automatically.

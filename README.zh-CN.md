@@ -24,6 +24,8 @@
 
 新配置默认关闭水痕碑石、外星虫蛋、奥魔兰心之石和数据储存器（Data Rack），其余 18 项开启。已有的 `-HLAPNoAquarq` 和 `-LLPNoAquarq` 启动参数仍可强制关闭水痕碑石的自动拾取。
 
+![游戏内英文 Mod Hub 配置页，展示默认自动拾取设置](docs/images/mod-hub-settings.png)
+
 ## 构建
 
 安装 Unreal Engine 4.27.2 和 Windows C++ 构建工具后，运行 `pwsh -File scripts/Build-Beta.ps1 -Release` 生成 ZIP。脚本会自动准备固定版本的 Mod Hub 编辑器接口。
