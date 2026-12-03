@@ -3,6 +3,11 @@
 
 [English](README.md)
 
+[![最新版本](https://img.shields.io/github/v/release/LostPatrol/HeavyLootAutoPickup?label=release&color=58a6ff&logo=github)](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest)
+[![GitHub 星标](https://img.shields.io/github/stars/LostPatrol/HeavyLootAutoPickup?style=flat&label=GitHub%20stars&color=2ea043)](https://github.com/LostPatrol/HeavyLootAutoPickup/stargazers)
+[![mod.io 订阅入口](https://img.shields.io/badge/mod.io-subscribe-00b0b9)](https://mod.io/g/drg/m/heavy-loot-auto-pickup)
+[![MIT 许可证](https://img.shields.io/github/license/LostPatrol/HeavyLootAutoPickup?color=97ca00)](LICENSE)
+
 ![大件自动拾取封面，展示大件资源在矿袋 HUD 中的效果](docs/images/modio-cover.png)
 
 在《深岩银河》中，走近已经出土或落地的可存矿大件即可自动拾取。矿袋里可以同时携带多个大件，并在原版存矿点一起倾倒。模组按仅房主安装的方式设计，沿用原版 HUD 和操作按键。

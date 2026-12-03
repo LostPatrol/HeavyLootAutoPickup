@@ -3,6 +3,11 @@
 
 [简体中文](README.zh-CN.md)
 
+[![Latest release](https://img.shields.io/github/v/release/LostPatrol/HeavyLootAutoPickup?label=release&color=58a6ff&logo=github)](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest)
+[![GitHub stars](https://img.shields.io/github/stars/LostPatrol/HeavyLootAutoPickup?style=flat&label=GitHub%20stars&color=2ea043)](https://github.com/LostPatrol/HeavyLootAutoPickup/stargazers)
+[![Subscribe on mod.io](https://img.shields.io/badge/mod.io-subscribe-00b0b9)](https://mod.io/g/drg/m/heavy-loot-auto-pickup)
+[![MIT license](https://img.shields.io/github/license/LostPatrol/HeavyLootAutoPickup?color=97ca00)](LICENSE)
+
 ![Heavy Loot Auto-Pickup cover showing heavy objects in the mineral inventory HUD](docs/images/modio-cover.png)
 
 Automatically pick up supported heavy objects in Deep Rock Galactic by walking near them once they are unearthed or on the ground. Carry several items in your mineral bag and deposit them at the usual deposit points. The mod is designed for host-only installation and uses the game's existing HUD and controls.
