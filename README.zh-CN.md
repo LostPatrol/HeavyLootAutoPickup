@@ -18,6 +18,8 @@
 
 ## 安装
 
+支持存储核心的构建适用于第 7 赛季。
+
 - **MintCat。** 从 [GitHub Releases](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest) 下载 ZIP，作为本地模组添加并应用。
 - **mod.io。** 订阅后在游戏内的模组菜单启用。
 
@@ -25,9 +27,9 @@
 
 ## 配置
 
-启用 [Mod Hub](https://mod.io/g/drg/m/mod-hub) 后，房主按 **H**，打开 **Heavy Loot Auto-Pickup → Auto-Pickup**。点击任一物品卡片即可切换，关闭后卡片会变暗。22 种物品可独立设置，更改立即影响新的拾取，并自动保存。页面内容随游戏语言切换简体中文或英文。
+启用 [Mod Hub](https://mod.io/g/drg/m/mod-hub) 后，房主按 **H**，打开 **Heavy Loot Auto-Pickup → Auto-Pickup**。点击任一物品卡片即可切换，关闭后卡片会变暗。23 种物品可独立设置，更改立即影响新的拾取，并自动保存。页面内容随游戏语言切换简体中文或英文。
 
-新配置默认关闭水痕碑石、外星虫蛋、奥魔兰心之石和数据储存器（Data Rack），其余 18 项开启。已有的 `-HLAPNoAquarq` 和 `-LLPNoAquarq` 启动参数仍可强制关闭水痕碑石的自动拾取。
+新配置默认关闭水痕碑石、外星虫蛋、奥魔兰心之石和数据储存器（Data Rack），其余 19 项开启。第 7 赛季的存储核心默认开启，等坠毁空降舱解锁核心后才可自动拾取。`-HLAPNoAquarq` 和 `-LLPNoAquarq` 启动参数可强制关闭水痕碑石的自动拾取。
 
 ![游戏内英文 Mod Hub 配置页，展示默认自动拾取设置](docs/images/mod-hub-settings.png)
 

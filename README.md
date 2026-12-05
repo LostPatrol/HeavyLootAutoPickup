@@ -18,6 +18,8 @@ Automatically pick up supported heavy objects in Deep Rock Galactic by walking n
 
 ## Installation
 
+The build with Memory Core support targets Season 07.
+
 - **MintCat.** Download the ZIP from [GitHub Releases](https://github.com/LostPatrol/HeavyLootAutoPickup/releases/latest). Add it as a local mod and apply it.
 - **mod.io.** Subscribe and enable the mod in the in-game mod menu.
 
@@ -25,9 +27,9 @@ When switching to a build named `HeavyLootAutoPickup`, disable earlier `LargeLoo
 
 ## Settings
 
-Enable [Mod Hub](https://mod.io/g/drg/m/mod-hub) to configure pickup. As host, press **H** and open **Heavy Loot Auto-Pickup → Auto-Pickup**. Click any of the 22 item cards to toggle pickup. Disabled cards are dimmed. Changes apply to new pickups immediately and save automatically. The page content follows the game's English or Simplified Chinese language setting.
+Enable [Mod Hub](https://mod.io/g/drg/m/mod-hub) to configure pickup. As host, press **H** and open **Heavy Loot Auto-Pickup → Auto-Pickup**. Click any of the 23 item cards to toggle pickup. Disabled cards are dimmed. Changes apply to new pickups immediately and save automatically. The page content follows the game's English or Simplified Chinese language setting.
 
-New configurations start with Aquarq, Alien Egg, Ommoran Heartstone, and Data Rack disabled. The other 18 items start enabled. The existing `-HLAPNoAquarq` and `-LLPNoAquarq` launch options still force Aquarq auto-pickup off.
+New configurations start with Aquarq, Alien Egg, Ommoran Heartstone, and Data Rack disabled. The other 19 items start enabled. This includes the Season 07 Memory Core, which becomes eligible when the crashed pod unlocks the core. The `-HLAPNoAquarq` and `-LLPNoAquarq` launch options force Aquarq auto-pickup off.
 
 ![In-game Mod Hub settings in English with the default auto-pickup configuration](docs/images/mod-hub-settings.png)
 

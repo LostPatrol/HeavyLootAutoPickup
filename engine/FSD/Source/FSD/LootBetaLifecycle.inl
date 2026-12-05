@@ -57,7 +57,14 @@ UEdGraphPin* BetaReduceTotal(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin
     return B.Edit(Exec, TEXT("Map_Add"), BetaTotals, Row, Balance);
 }
 
-// Free the carry slot and discard a settled original unless it was restored to the world.
+// Free the slot when the last unit leaves the native inventory.
+void BetaFreeCarrySlot(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Owner)
+{
+    auto* Count = B.Math(TEXT("Subtract_IntInt"), B.Find(BetaCounts, Owner), nullptr, TEXT("1"));
+    B.Edit(Exec, TEXT("Map_Add"), BetaCounts, Owner, B.Math(TEXT("Max"), Count, nullptr, TEXT("0")));
+}
+
+// Discard one ledger entry and optionally destroy its original actor.
 void BetaReleaseSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source,
     UEdGraphPin* Owner, UEdGraphPin* Row, bool bDestroy = true)
 {
@@ -65,15 +72,19 @@ void BetaReleaseSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Sour
     auto* Empty = B.Require(Pin(Ordered, TEXT("then_0")),
         B.Math(TEXT("LessEqual_FloatFloat"), B.Find(BetaTotals, Row), nullptr, BetaAmountTolerance));
     B.Edit(Empty, TEXT("Map_Remove"), BetaTotals, Row);
-    auto* Count = B.Math(TEXT("Subtract_IntInt"), B.Find(BetaCounts, Owner), nullptr, TEXT("1"));
-    auto* Next = B.Edit(Pin(Ordered, TEXT("then_1")), TEXT("Map_Add"), BetaCounts, Owner,
-        B.Math(TEXT("Max"), Count, nullptr, TEXT("0")));
-    Next = B.Edit(Next, TEXT("Map_Remove"), BetaRemaining, Source);
+    auto* Slot = B.Sequence(Pin(Ordered, TEXT("then_1")));
+    auto* StillHeld = B.Require(Pin(Slot, TEXT("then_0")),
+        B.Math(TEXT("Greater_FloatFloat"), B.Find(BetaRemaining, Source), nullptr, BetaAmountTolerance));
+    BetaFreeCarrySlot(B, StillHeld, Owner);
+    auto* Next = B.Edit(Pin(Slot, TEXT("then_1")), TEXT("Map_Remove"), BetaRemaining, Source);
     Next = B.Edit(Next, TEXT("Map_Remove"), BetaRows, Source);
+    Next = B.Edit(Next, TEXT("Map_Remove"), BetaResources, Source);
     Next = B.Edit(Next, TEXT("Map_Remove"), BetaOwners, Source);
     Next = B.Edit(Next, TEXT("Map_Remove"), BetaPhysics, Source);
     Next = B.Edit(Next, TEXT("Map_Remove"), BetaBonus, Source);
     Next = B.Edit(Next, TEXT("Map_Remove"), BetaByPiece, Source);
+    Next = B.Edit(Next, TEXT("Map_Remove"), BetaDepositBanks, Source);
+    Next = B.Edit(Next, TEXT("Map_Remove"), BetaDepositPawns, Source);
     Next = B.OrderItem(Next, TEXT("Array_RemoveItem"), Source);
     if (!bDestroy) { return; }
     Next = B.Require(Next, ManualValid(B.Graph, Source));
@@ -81,13 +92,10 @@ void BetaReleaseSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Sour
     Wire(Source, Destroy, TEXT("self"));
 }
 
-// Replay the item-specific stock event, with the actual nearby native bank as context.
-void BetaReplayDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source, UEdGraphPin* Owner, UEdGraphPin* Pawn)
+// Capture the native bank at the last debit so later ticks cannot substitute another one.
+void BetaCaptureDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source,
+    UEdGraphPin* Owner, UEdGraphPin* Pawn)
 {
-    if (B.SaveClass)
-    {
-        Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"), B.Option(TEXT("LLPBetaSkipDepositCallbacks"))));
-    }
     auto* Bank = B.Find(BetaBanks, Owner);
     auto* Context = ManualBranch(B.Graph, Exec, ManualValid(B.Graph, Bank));
     B.Log(Pin(Context, TEXT("else")), TEXT("BetaDepositCallbackNoBank"), Source);
@@ -97,18 +105,13 @@ void BetaReplayDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Sour
     auto* Nearby = ManualBranch(B.Graph, Pin(Context, TEXT("then")),
         B.Math(TEXT("LessEqual_FloatFloat"), Pin(Distance, TEXT("ReturnValue")), nullptr, BetaBankRange));
     B.Log(Pin(Nearby, TEXT("else")), TEXT("BetaDepositCallbackBankTooFar"), Source);
-    auto* Item = CastObject(B.Graph, Source, ACarriableItem::StaticClass());
-    auto* Existing = ManualBranch(B.Graph, Pin(Nearby, TEXT("then")), ManualValid(B.Graph, Item));
-    B.Log(Pin(Existing, TEXT("else")), TEXT("BetaDepositCallbackNoSource"), Source);
-    auto* Invoke = Call(B.Graph, ACarriableItem::StaticClass(), TEXT("Receive_OnDeposited"), Pin(Existing, TEXT("then")));
-    Wire(Item, Invoke, TEXT("self"));
-    Wire(Pawn, Invoke, TEXT("fromPlayer"));
-    Wire(Bank, Invoke, TEXT("toActor"));
-    B.Log(Pin(Invoke, TEXT("then")), TEXT("BetaDepositCallback"), Source);
+    auto* Captured = B.Edit(Pin(Nearby, TEXT("then")), TEXT("Map_Add"), BetaDepositBanks, Source, Bank);
+    B.Edit(Captured, TEXT("Map_Add"), BetaDepositPawns, Source, Pawn);
 }
 
 // Attribute a stock debit to the oldest retained source for this player's native row.
-void BetaConsumeDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source, UEdGraphPin* Row)
+void BetaConsumeDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source,
+    UEdGraphPin* Owner, UEdGraphPin* Row, UEdGraphPin* Pawn)
 {
     auto* Remaining = B.Find(BetaRemaining, Source);
     auto* Difference = B.Math(TEXT("Subtract_FloatFloat"), B.Find(BetaTotals, Row), BetaAmount(B, Row));
@@ -119,11 +122,16 @@ void BetaConsumeDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Sou
     auto* After = B.Math(TEXT("FMax"), B.Math(TEXT("Subtract_FloatFloat"), Remaining, B.Get(BetaChanged)),
         nullptr, TEXT("0.0"));
     Current = B.Edit(Current, TEXT("Map_Add"), BetaRemaining, Source, After);
-    B.Log(Current, TEXT("BetaInventoryDebit"), Source, B.Get(BetaChanged));
+    Current = B.Log(Current, TEXT("BetaInventoryDebit"), Source, B.Get(BetaChanged));
+    auto* Drained = B.Require(Current,
+        B.Math(TEXT("LessEqual_FloatFloat"), B.Find(BetaRemaining, Source), nullptr, BetaAmountTolerance));
+    auto* Final = B.Sequence(Drained);
+    BetaFreeCarrySlot(B, Pin(Final, TEXT("then_0")), Owner);
+    BetaCaptureDeposit(B, Pin(Final, TEXT("then_1")), Source, Owner, Pawn);
 }
 
 // Add only the value above the stock count, retaining any rejected portion for the next tick.
-void BetaSettleBonus(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source, UEdGraphPin* Row)
+void BetaSettleBonus(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source)
 {
     auto* Bonus = B.Find(BetaBonus, Source);
     Exec = B.Require(Exec, B.Math(TEXT("Greater_FloatFloat"), Bonus, nullptr, BetaAmountTolerance));
@@ -132,7 +140,7 @@ void BetaSettleBonus(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source
     Exec = B.Require(Exec, ManualValid(B.Graph, State));
     auto* Team = Read(B.Graph, AFSDGameState::StaticClass(), TEXT("TeamResources"), State);
     Exec = B.Require(Exec, ManualValid(B.Graph, Team));
-    auto* Data = Read(B.Graph, UCappedResource::StaticClass(), TEXT("Data"), Row);
+    auto* Data = B.Find(BetaResources, Source);
     Exec = B.Require(Exec, ManualValid(B.Graph, Data));
     auto* Lookup = Resource(B.Graph, Exec, Team, Data);
     auto* TeamRow = Pin(Lookup, TEXT("ReturnValue"));
@@ -144,18 +152,37 @@ void BetaSettleBonus(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source
     B.Log(Exec, TEXT("BetaValueSettled"), Source, Added);
 }
 
-// Release the source only after both its native units and outstanding value are settled.
-void BetaFinishDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source,
-    UEdGraphPin* Owner, UEdGraphPin* Row, UEdGraphPin* Pawn)
+// Finish a drained item once, using the bank and payer captured at the last debit.
+void BetaFinishDeposit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Source, UEdGraphPin* Owner, UEdGraphPin* Row)
 {
+    Exec = B.Require(Exec, B.Contains(BetaOwners, Source));
     Exec = B.Require(Exec, B.Math(TEXT("LessEqual_FloatFloat"), B.Find(BetaRemaining, Source), nullptr, BetaAmountTolerance));
     auto* Payment = B.Sequence(Exec);
-    BetaSettleBonus(B, Pin(Payment, TEXT("then_0")), Source, Row);
+    BetaSettleBonus(B, Pin(Payment, TEXT("then_0")), Source);
     Exec = B.Require(Pin(Payment, TEXT("then_1")),
         B.Math(TEXT("LessEqual_FloatFloat"), B.Find(BetaBonus, Source), nullptr, BetaAmountTolerance));
-    auto* Complete = B.Sequence(Exec);
-    BetaReplayDeposit(B, Pin(Complete, TEXT("then_0")), Source, Owner, Pawn);
-    BetaReleaseSource(B, Pin(Complete, TEXT("then_1")), Source, Owner, Row);
+
+    auto* Item = CastObject(B.Graph, Source, ACarriableItem::StaticClass());
+    auto* Bank = B.Find(BetaDepositBanks, Source);
+    auto* Pawn = B.Find(BetaDepositPawns, Source);
+    auto* HasContext = B.Math(TEXT("BooleanAND"), ManualValid(B.Graph, Bank), ManualValid(B.Graph, Pawn));
+    auto* CanReplay = B.Math(TEXT("BooleanAND"), HasContext, ManualValid(B.Graph, Item));
+    if (B.SaveClass)
+    {
+        CanReplay = B.Math(TEXT("BooleanAND"), CanReplay,
+            B.Math(TEXT("Not_PreBool"), B.Option(TEXT("LLPBetaSkipDepositCallbacks"))));
+    }
+    auto* Complete = ManualBranch(B.Graph, Exec, CanReplay);
+    auto* Invoke = Call(B.Graph, ACarriableItem::StaticClass(), TEXT("Receive_OnDeposited"), Pin(Complete, TEXT("then")));
+    Wire(Item, Invoke, TEXT("self"));
+    Wire(Pawn, Invoke, TEXT("fromPlayer"));
+    Wire(Bank, Invoke, TEXT("toActor"));
+    auto* Invoked = B.Log(Pin(Invoke, TEXT("then")), TEXT("BetaDepositCallback"), Source);
+    BetaReleaseSource(B, Invoked, Source, Owner, Row);
+
+    // A drained item with lost context stays hidden until the cave unloads.
+    auto* Unavailable = B.Log(Pin(Complete, TEXT("else")), TEXT("BetaDepositCallbackUnavailable"), Source);
+    BetaReleaseSource(B, Unavailable, Source, Owner, Row, false);
 }
 
 // Reconcile native deposits per player and resource in pickup order.
@@ -168,6 +195,8 @@ void BetaObserveDeposits(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Ch
     auto* Pawn = BetaPawn(B, Owner);
     auto* Current = Pin(Sources, TEXT("LoopBody"));
     if (ChangedRow) { Current = B.Require(Current, B.Math(TEXT("EqualEqual_ObjectObject"), Row, ChangedRow)); }
+    auto* Reconcile = B.Sequence(Current);
+    Current = Pin(Reconcile, TEXT("then_0"));
     Current = BetaLiveDepositOwner(B, Current, Owner, Pawn);
     auto* Location = Call(B.Graph, AActor::StaticClass(), TEXT("K2_GetActorLocation"));
     Wire(Pawn, Location, TEXT("self"));
@@ -178,9 +207,8 @@ void BetaObserveDeposits(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Ch
     auto* Ordered = B.Sequence(Current);
     BetaRememberDepositBank(B, Pin(Ordered, TEXT("then_0")), Owner, Bank);
     Current = B.Require(Pin(Ordered, TEXT("then_1")), ManualValid(B.Graph, Row));
-    auto* Reconcile = B.Sequence(Current);
-    BetaConsumeDeposit(B, Pin(Reconcile, TEXT("then_0")), Source, Row);
-    BetaFinishDeposit(B, Pin(Reconcile, TEXT("then_1")), Source, Owner, Row, Pawn);
+    BetaConsumeDeposit(B, Current, Source, Owner, Row, Pawn);
+    BetaFinishDeposit(B, Pin(Reconcile, TEXT("then_1")), Source, Owner, Row);
 }
 
 // Declare an event and refresh the class skeleton for delegate and self-call pin resolution.
@@ -209,7 +237,8 @@ void BetaBindRowChanges(const FBetaGraph& B)
 {
     auto* Event = BetaEvent(B, TEXT("OnLootInventoryChanged"), TEXT("Resource"), UCappedResource::StaticClass(), TEXT("amount"));
     auto* Row = Pin(Event, TEXT("Resource"));
-    auto* Ready = B.Require(Pin(Event, TEXT("then")), B.Math(TEXT("Not_PreBool"), B.Get(BetaBusy)));
+    auto* Ready = B.Require(Pin(Event, TEXT("then")),
+        B.Math(TEXT("EqualEqual_IntInt"), B.Get(BetaInventoryDepth), nullptr, TEXT("0")));
     Ready = B.Require(Ready, B.Math(TEXT("Greater_FloatFloat"), B.Find(BetaTotals, Row), Pin(Event, TEXT("amount"))));
     auto* Ordered = BetaInventoryTransaction(B, Ready);
     BetaObserveDeposits(B, Pin(Ordered, TEXT("then_0")), Row);
@@ -361,12 +390,15 @@ void BetaBindLeave(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* State)
     Wire(B.Get(BetaDeparted), Mark, TEXT("TargetMap"));
     Wire(Owner, Mark, TEXT("Key"));
     Pin(Mark, TEXT("Value"))->DefaultValue = TEXT("true");
-    auto* Sources = BetaEachSource(B, Pin(Mark, TEXT("then")));
+    auto* Transaction = BetaInventoryTransaction(B, Pin(Mark, TEXT("then")));
+    auto* Sources = BetaEachSource(B, Pin(Transaction, TEXT("then_0")));
     auto* Source = Pin(Sources, TEXT("Array Element"));
     auto* IsOwner = B.Math(TEXT("EqualEqual_ObjectObject"), B.Find(BetaOwners, Source), Owner);
     auto* Selected = B.Require(Pin(Sources, TEXT("LoopBody")), IsOwner);
     auto* Row = B.Find(BetaRows, Source);
     auto* Remaining = B.Find(BetaRemaining, Source);
+    // A fully debited item can still have a team credit to settle after logout.
+    Selected = B.Require(Selected, B.Math(TEXT("Greater_FloatFloat"), Remaining, nullptr, BetaAmountTolerance));
     auto* Policy = B.Sequence(Selected);
     auto* Scatter = B.Require(Pin(Policy, TEXT("then_0")), B.Find(BetaByPiece, Source));
     BetaTryScatter(B, Scatter, Source, Owner, Row);

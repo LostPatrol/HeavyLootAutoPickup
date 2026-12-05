@@ -18,6 +18,8 @@ struct FBetaClassRule
 constexpr TCHAR LootIconFolder[] = TEXT("/Game/UI/Art/Icons/Icons_Resources/New_Resource_Icons/");
 // The Aquarq card also reflects the three legacy launch overrides.
 constexpr TCHAR AquarqClass[] = TEXT("BP_Gem_Aquarq_C");
+// The crashed pod unlocks this actor through its own replicated state.
+constexpr TCHAR MemoryCoreClass[] = TEXT("BP_SalvagedDataCore_C");
 
 // Each entry represents one player-facing item, even when several stock classes implement it.
 constexpr FBetaClassRule BetaClassRules[] =
@@ -38,6 +40,7 @@ constexpr FBetaClassRule BetaClassRules[] =
     { TEXT("DataCell"), TEXT("BP_DataCell_C"), TEXT("Icon_Facility_DataCell"), TEXT("Data Cell"), TEXT("数据单元"), false },
     { TEXT("Plagueheart"), TEXT("BP_PlagueHeart_C"), TEXT("Icons_Resources_Detailed_Outline_Plague_Heart_V1"), TEXT("Plagueheart"), TEXT("瘟疫源体"), false },
     { TEXT("DataRack"), TEXT("BP_FacilityCore_DataRack_C"), TEXT("Icon_Facility_DataRack"), TEXT("Data Rack"), TEXT("数据储存器"), false, false, true },
+    { TEXT("MemoryCore"), MemoryCoreClass, TEXT("Icons_Resources_Detailed_Outline_MemoryCore"), TEXT("Memory Core"), TEXT("存储核心"), false },
 
     { TEXT("AnniversaryTrophy"), TEXT("BP_Anniversary_Trophy8_InCave_C"), TEXT("Icon_Simplified_AnniversaryYear08"), TEXT("Anniversary Trophy"), TEXT("周年庆奖杯"), true },
     { TEXT("RabbitStatue"), TEXT("BP_Lunar2023_RabbitStatue_InCave_C"), TEXT("Icon_Simplified_Lunar_2023_RabbitStatue"), TEXT("Lunar Rabbit"), TEXT("新年兔兔"), true },

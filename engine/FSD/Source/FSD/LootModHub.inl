@@ -318,7 +318,7 @@ UBlueprint* MakeLootHub(UClass* PageClass)
     const auto* Schema = GetDefault<UEdGraphSchema_K2>();
     Schema->TrySetDefaultText(*Pin(Meta, TEXT("ModName")), FText::FromString(TEXT("Heavy Loot Auto-Pickup")));
     Schema->TrySetDefaultText(*Pin(Meta, TEXT("ModAuthor")), FText::FromString(TEXT("LostPatrol")));
-    Schema->TrySetDefaultText(*Pin(Meta, TEXT("ModVersion")), FText::FromString(TEXT("1.2.0")));
+    Schema->TrySetDefaultText(*Pin(Meta, TEXT("ModVersion")), FText::FromString(TEXT("1.3.0")));
     auto* Pages = LootHubResult(Blueprint, TEXT("GetModPages"));
     auto* Graph = Pages->GetGraph();
     const FBetaGraph B{Blueprint, Graph, nullptr, nullptr};

@@ -13,10 +13,15 @@ constexpr TCHAR BetaAmountTolerance[] = TEXT("0.001");
 // Each retained world instance still owns its original Blueprint callback and appearance.
 constexpr TCHAR BetaOwners[] = TEXT("HeldOwners");
 constexpr TCHAR BetaRows[] = TEXT("HeldNativeRows");
+// Retain the stock resource data until any outstanding team credit is paid.
+constexpr TCHAR BetaResources[] = TEXT("HeldResourceData");
 constexpr TCHAR BetaRemaining[] = TEXT("HeldRemaining");
 constexpr TCHAR BetaTotals[] = TEXT("HeldTotals");
 constexpr TCHAR BetaCounts[] = TEXT("HeldCounts");
 constexpr TCHAR BetaBanks[] = TEXT("LastBanks");
+// Keep the bank and pawn from the debit that completed each original item.
+constexpr TCHAR BetaDepositBanks[] = TEXT("FinalDepositBanks");
+constexpr TCHAR BetaDepositPawns[] = TEXT("FinalDepositPawns");
 constexpr TCHAR BetaLocations[] = TEXT("LastPlayerLocations");
 constexpr TCHAR BetaDeparted[] = TEXT("DepartedPlayers");
 // Preserve FIFO order independently of the ledger's hash-map layout.
@@ -25,8 +30,9 @@ constexpr TCHAR BetaIteration[] = TEXT("PickupIteration");
 // Keep the true value still owed over the native count and the original pickup policy.
 constexpr TCHAR BetaBonus[] = TEXT("PendingValue");
 constexpr TCHAR BetaByPiece[] = TEXT("DropsAsOriginalItem");
-// Guard native callbacks during ledger processing and bind each stock row once.
-constexpr TCHAR BetaBusy[] = TEXT("ChangingInventory");
+// Suspend row callbacks until the outermost pickup, settlement or departure has finished.
+constexpr TCHAR BetaInventoryDepth[] = TEXT("InventoryChangeDepth");
+// Bind each stock row once while the cave is active.
 constexpr TCHAR BetaWatchedRows[] = TEXT("WatchedInventoryRows");
 // Watch the pawn so a controller-driven destruction can release loot before stock logout.
 constexpr TCHAR BetaPawnOwners[] = TEXT("WatchedPawnOwners");
@@ -34,8 +40,6 @@ constexpr TCHAR BetaOwnerPawns[] = TEXT("LastOwnerPawns");
 constexpr TCHAR BetaControllers[] = TEXT("LastOwnerControllers");
 // Restore physics only on original instances that had it before pickup.
 constexpr TCHAR BetaPhysics[] = TEXT("HeldPhysics");
-// A failed credit leaves the item available to stock interaction.
-constexpr TCHAR BetaRejected[] = TEXT("RejectedLoot");
 // Scratch values capture native balances before synchronous mutations.
 constexpr TCHAR BetaBefore[] = TEXT("BalanceBeforeCredit");
 constexpr TCHAR BetaMaxBefore[] = TEXT("MaxBeforeCredit");
@@ -219,11 +223,11 @@ void BetaWatch(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Object, cons
 // Set the authoring graph's transaction guard around a synchronous sequence.
 UK2Node_ExecutionSequence* BetaInventoryTransaction(const FBetaGraph& B, UEdGraphPin* Exec)
 {
-    auto* Flag = Call(B.Graph, UKismetSystemLibrary::StaticClass(), TEXT("MakeLiteralBool"));
-    Pin(Flag, TEXT("Value"))->DefaultValue = TEXT("true");
-    auto* Ordered = B.Sequence(B.Store(Exec, BetaBusy, Pin(Flag, TEXT("ReturnValue"))));
-    auto* Clear = Call(B.Graph, UKismetSystemLibrary::StaticClass(), TEXT("MakeLiteralBool"));
-    B.Store(Pin(Ordered, TEXT("then_1")), BetaBusy, Pin(Clear, TEXT("ReturnValue")));
+    auto* Depth = B.Get(BetaInventoryDepth);
+    auto* Enter = B.Math(TEXT("Add_IntInt"), Depth, nullptr, TEXT("1"));
+    auto* Ordered = B.Sequence(B.Store(Exec, BetaInventoryDepth, Enter));
+    auto* Exit = B.Math(TEXT("Subtract_IntInt"), Depth, nullptr, TEXT("1"));
+    B.Store(Pin(Ordered, TEXT("then_1")), BetaInventoryDepth, Exit);
     return Ordered;
 }
 
@@ -366,21 +370,24 @@ UEdGraphPin* BetaEqualAmounts(const FBetaGraph& B, UEdGraphPin* A, UEdGraphPin* 
 UBlueprint* MakeBeta(UClass* SaveClass, UClass* SettingsOwner = nullptr, UClass* SettingsClass = nullptr)
 {
     using K2 = UEdGraphSchema_K2;
+    auto* MemoryCoreType = MakeMemoryCoreType();
     auto* ParentClass = SettingsOwner ? SettingsOwner : AActor::StaticClass();
     auto* Blueprint = MakeBlueprint(ParentClass, FString(SaveClass ? BetaMount : ReleaseMount) + TEXT("InitCave"), TEXT("InitCave"));
     BetaMember(Blueprint, BetaOwners, K2::PC_Object, AFSDPlayerState::StaticClass(), AActor::StaticClass());
     BetaMember(Blueprint, BetaRows, K2::PC_Object, UCappedResource::StaticClass(), AActor::StaticClass());
+    BetaMember(Blueprint, BetaResources, K2::PC_Object, UResourceData::StaticClass(), AActor::StaticClass());
     BetaMember(Blueprint, BetaRemaining, K2::PC_Float, nullptr, AActor::StaticClass());
     BetaMember(Blueprint, BetaTotals, K2::PC_Float, nullptr, UCappedResource::StaticClass());
     BetaMember(Blueprint, BetaCounts, K2::PC_Int, nullptr, AFSDPlayerState::StaticClass());
     BetaMember(Blueprint, BetaBanks, K2::PC_Object, AActor::StaticClass(), AFSDPlayerState::StaticClass());
+    BetaMember(Blueprint, BetaDepositBanks, K2::PC_Object, AActor::StaticClass(), AActor::StaticClass());
+    BetaMember(Blueprint, BetaDepositPawns, K2::PC_Object, APlayerCharacter::StaticClass(), AActor::StaticClass());
     BetaMember(Blueprint, BetaLocations, K2::PC_Struct, TBaseStructure<FVector>::Get(), AFSDPlayerState::StaticClass());
     BetaMember(Blueprint, BetaDeparted, K2::PC_Boolean, nullptr, AFSDPlayerState::StaticClass());
-    BetaMember(Blueprint, BetaRejected, K2::PC_Boolean, nullptr, AActor::StaticClass());
     BetaMember(Blueprint, BetaPhysics, K2::PC_Boolean, nullptr, AActor::StaticClass());
     BetaMember(Blueprint, BetaBonus, K2::PC_Float, nullptr, AActor::StaticClass());
     BetaMember(Blueprint, BetaByPiece, K2::PC_Boolean, nullptr, AActor::StaticClass());
-    BetaMember(Blueprint, BetaBusy, K2::PC_Boolean);
+    BetaMember(Blueprint, BetaInventoryDepth, K2::PC_Int);
     BetaMember(Blueprint, BetaWatchedRows, K2::PC_Boolean, nullptr, UCappedResource::StaticClass());
     BetaMember(Blueprint, BetaPawnOwners, K2::PC_Object, AFSDPlayerState::StaticClass(), AActor::StaticClass());
     BetaMember(Blueprint, BetaOwnerPawns, K2::PC_Object, AActor::StaticClass(), AFSDPlayerState::StaticClass());
@@ -433,7 +440,7 @@ UBlueprint* MakeBeta(UClass* SaveClass, UClass* SettingsOwner = nullptr, UClass*
     auto* Transaction = BetaInventoryTransaction(B, TickReady);
     auto* Steps = B.Sequence(Pin(Transaction, TEXT("then_0")));
     BetaObserveDeposits(B, Pin(Steps, TEXT("then_0")));
-    BetaScan(B, Pin(Steps, TEXT("then_1")), GameState, SettingsClass);
+    BetaScan(B, Pin(Steps, TEXT("then_1")), GameState, SettingsClass, MemoryCoreType);
 
     if (SaveClass)
     {

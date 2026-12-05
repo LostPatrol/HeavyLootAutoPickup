@@ -4,6 +4,18 @@
 constexpr TCHAR BetaEffectiveCap[] = TEXT("EffectiveCapacity");
 // Start with the ordinary unupgraded capacity when the native base is unavailable.
 constexpr TCHAR BetaDefaultCap[] = TEXT("40.0");
+// The crashed pod controls this replicated field independently of a gem's release flag.
+constexpr TCHAR MemoryCoreUnlockField[] = TEXT("IsUnlocked");
+
+// Declare the stock Season 07 Blueprint for the generated property read.
+UClass* MakeMemoryCoreType()
+{
+    auto* Stock = MakeBlueprint(AGem::StaticClass(),
+        TEXT("/Game/GameElements/GameEvents/GravitySalvage/BP_SalvagedDataCore"), TEXT("BP_SalvagedDataCore"));
+    BetaMember(Stock, MemoryCoreUnlockField, UEdGraphSchema_K2::PC_Boolean);
+    Save(Stock, FPackageName::GetAssetPackageExtension());
+    return Stock->GeneratedClass;
+}
 
 // Read the original native avatar's linked controller.
 UEdGraphPin* BetaController(const FBetaGraph& B, UEdGraphPin* Pawn)
@@ -61,14 +73,21 @@ UEdGraphPin* BetaCredit(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Sou
     // Native resource capacity is measured in units, whereas a large item occupies one slot.
     Exec = BetaAddNative(B, Exec, Row, Payload);
     auto* Credited = ManualBranch(B.Graph, Exec, BetaEqualAmounts(B, B.Get(BetaChanged), Payload));
-    auto* Rejected = B.Edit(Pin(Credited, TEXT("else")), TEXT("Map_Add"), BetaRejected, Source);
-    auto* Partial = ManualBranch(B.Graph, Rejected, B.Math(TEXT("Greater_FloatFloat"), B.Get(BetaChanged), nullptr, TEXT("0.0")));
+    // Leave this source eligible for the rest of the roster and later scans.
+    auto* Partial = ManualBranch(B.Graph, Pin(Credited, TEXT("else")),
+        B.Math(TEXT("Greater_FloatFloat"), B.Get(BetaChanged), nullptr, TEXT("0.0")));
     auto* Refunded = BetaDeduct(B, Pin(Partial, TEXT("then")), Row, B.Get(BetaChanged));
-    B.Log(Refunded, TEXT("BetaPartialRefund"), Source, B.Get(BetaChanged));
+    if (B.SaveClass)
+    {
+        auto* Restored = ManualBranch(B.Graph, Refunded, BetaEqualAmounts(B, BetaAmount(B, Row), B.Get(BetaBefore)));
+        B.Log(Pin(Restored, TEXT("then")), TEXT("BetaPartialRefund"), Source, B.Get(BetaChanged));
+        B.Log(Pin(Restored, TEXT("else")), TEXT("BetaPartialRefundMismatch"), Source, B.Get(BetaChanged));
+    }
     B.Log(Pin(Partial, TEXT("else")), TEXT("BetaCreditRejected"), Source);
 
     Exec = B.Edit(Pin(Credited, TEXT("then")), TEXT("Map_Add"), BetaOwners, Source, State);
     Exec = B.Edit(Exec, TEXT("Map_Add"), BetaRows, Source, Row);
+    Exec = B.Edit(Exec, TEXT("Map_Add"), BetaResources, Source, Data);
     Exec = B.Edit(Exec, TEXT("Map_Add"), BetaRemaining, Source, B.Get(BetaChanged));
     // Classify the original credit, so a bulk resource's last unit stays a bulk resource.
     Exec = B.Edit(Exec, TEXT("Map_Add"), BetaByPiece, Source, BetaEqualAmounts(B, Payload, nullptr, TEXT("1.0")));
@@ -117,11 +136,10 @@ void BetaPickupForRoster(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Ro
 
 // Match the original class and preserve the stock release requirement for buried items.
 void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster, UEdGraphPin* Source,
-    UClass* SettingsClass)
+    UClass* SettingsClass, UClass* MemoryCoreType)
 {
     Exec = B.Require(Exec, ManualValid(B.Graph, Source));
     Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"), B.Contains(BetaOwners, Source)));
-    Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"), B.Contains(BetaRejected, Source)));
     Exec = B.Require(Exec, B.Math(TEXT("Not_PreBool"),
         Read(B.Graph, ACarriableItem::StaticClass(), TEXT("StrictDeposit"), Source)));
     auto* Collision = Call(B.Graph, AActor::StaticClass(), TEXT("GetActorEnableCollision"));
@@ -167,7 +185,14 @@ void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster
     Wire(Gem, Released, TEXT("self"));
     auto* CanTakeGem = B.Math(TEXT("BooleanOR"), B.Math(TEXT("Not_PreBool"), MustRelease),
         Pin(Released, TEXT("ReturnValue")));
-    auto* Open = B.Require(Pin(IsGem, TEXT("then")), CanTakeGem);
+
+    // A locked core is already a visible, uncarried gem with collision enabled.
+    auto* Core = CastObject(B.Graph, Gem, MemoryCoreType);
+    auto* NeedsUnlock = ManualBranch(B.Graph, Pin(IsGem, TEXT("then")), ManualValid(B.Graph, Core));
+    auto* Ready = ManualBranch(B.Graph, Pin(NeedsUnlock, TEXT("else")), CanTakeGem);
+    auto* Unlocked = B.Require(Pin(NeedsUnlock, TEXT("then")), Read(B.Graph, MemoryCoreType, MemoryCoreUnlockField, Core));
+    Wire(Unlocked, Ready, TEXT("execute"));
+    auto* Open = Pin(Ready, TEXT("then"));
     BetaPickupForRoster(B, Open, Roster, Source, Read(B.Graph, AGem::StaticClass(), TEXT("ResourceType"), Gem),
         Read(B.Graph, AGem::StaticClass(), TEXT("ResourceAmount"), Gem), ConvertValue);
 
@@ -181,12 +206,12 @@ void BetaCheckSource(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* Roster
 }
 
 // Scan only original carryables, then apply the whitelist and pickup gates.
-void BetaScan(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* GameState, UClass* SettingsClass)
+void BetaScan(const FBetaGraph& B, UEdGraphPin* Exec, UEdGraphPin* GameState, UClass* SettingsClass, UClass* MemoryCoreType)
 {
     auto* Find = Call(B.Graph, UGameplayStatics::StaticClass(), TEXT("GetAllActorsOfClass"), Exec);
     Pin(Find, TEXT("ActorClass"))->DefaultObject = ACarriableItem::StaticClass();
     auto* Items = B.Each(Pin(Find, TEXT("then")), Pin(Find, TEXT("OutActors")));
     auto* Source = CastObject(B.Graph, Pin(Items, TEXT("Array Element")), ACarriableItem::StaticClass());
     BetaCheckSource(B, Pin(Items, TEXT("LoopBody")),
-        Read(B.Graph, AGameStateBase::StaticClass(), TEXT("PlayerArray"), GameState), Source, SettingsClass);
+        Read(B.Graph, AGameStateBase::StaticClass(), TEXT("PlayerArray"), GameState), Source, SettingsClass, MemoryCoreType);
 }

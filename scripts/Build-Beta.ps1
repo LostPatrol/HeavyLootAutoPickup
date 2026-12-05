@@ -104,7 +104,7 @@ Copy-Item -LiteralPath $candidate -Destination $pak -Force
 Get-FileHash -LiteralPath $pak -Algorithm SHA256
 if ($Release) {
     # Publish one flat archive importable by MintCat and the game's mod integration.
-    $releaseVersion = '1.2.0'
+    $releaseVersion = '1.3.0'
     $filename = "$name-$releaseVersion.zip"
     $candidateZip = Join-Path $run $filename
     Compress-Archive -LiteralPath $candidate -DestinationPath $candidateZip
